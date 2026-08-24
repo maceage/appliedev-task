@@ -14,11 +14,15 @@ import (
 // directory populated with raw and returns that directory's path.
 func writeModulesData(t *testing.T, raw string) string {
 	t.Helper()
+
 	dir := t.TempDir()
+
 	if err := os.Mkdir(filepath.Join(dir, "sample_data"), 0o755); err != nil {
 		t.Fatalf("failed to create sample_data dir: %v", err)
 	}
+
 	path := filepath.Join(dir, "sample_data", "modules.json")
+
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatalf("failed to write %s: %v", path, err)
 	}
@@ -37,12 +41,15 @@ func TestLoadModules(t *testing.T) {
 	}
 
 	m, found := modules["tank"]
+
 	if !found {
 		t.Fatalf("expected module %q to be present", "tank")
 	}
+
 	if m.Name != "Fluid Tank" {
 		t.Errorf("Name = %q, want %q", m.Name, "Fluid Tank")
 	}
+
 	if len(m.Capabilities) != 1 || m.Capabilities[0] != "liquid-storage" {
 		t.Errorf("Capabilities = %v, want [\"liquid-storage\"]", m.Capabilities)
 	}
@@ -64,6 +71,7 @@ func TestLoadModules_MissingType(t *testing.T) {
 	if err == nil {
 		t.Fatal("loadModules() error = nil, want error for module with no type")
 	}
+
 	if !strings.Contains(err.Error(), "Nameless") {
 		t.Errorf("error = %q, want it to mention the offending module name", err.Error())
 	}
@@ -80,6 +88,7 @@ func TestLoadModules_DuplicateType(t *testing.T) {
 	if err == nil {
 		t.Fatal("loadModules() error = nil, want error for duplicate module type")
 	}
+
 	if !strings.Contains(err.Error(), "dup") {
 		t.Errorf("error = %q, want it to mention the duplicate type", err.Error())
 	}
@@ -87,6 +96,7 @@ func TestLoadModules_DuplicateType(t *testing.T) {
 
 func TestLoadModules_InvalidJSON(t *testing.T) {
 	dir := writeModulesData(t, `not valid json`)
+
 	chdir(t, dir)
 
 	if _, err := loadModules(); err == nil {
@@ -124,6 +134,7 @@ func TestHandleGetModule_Found(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if got.Type != "module-a" || got.Name != "Module A" {
 		t.Errorf("got = %+v, want module-a / Module A", got)
 	}
@@ -152,6 +163,7 @@ func TestHandleListModules(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
+
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", ct, "application/json")
 	}
@@ -164,6 +176,7 @@ func TestHandleListModules(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("len(got) = %d, want 2", len(got))
 	}
+
 	// Result must be sorted by type regardless of map iteration order.
 	if got[0].Type != "module-a" || got[1].Type != "module-b" {
 		t.Errorf("got types [%q, %q], want [\"module-a\", \"module-b\"]", got[0].Type, got[1].Type)
@@ -185,6 +198,7 @@ func TestHandleListModules_Empty(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if len(got) != 0 {
 		t.Errorf("len(got) = %d, want 0", len(got))
 	}

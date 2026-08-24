@@ -12,35 +12,21 @@ import (
 	"time"
 )
 
-// chdir switches the working directory for the duration of the test and
-// restores it afterwards, so loadOperations's relative "sample_data/..."
-// path can be pointed at fixtures without touching the real sample data.
-func chdir(t *testing.T, dir string) {
-	t.Helper()
-	original, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("failed to chdir to %s: %v", dir, err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chdir(original); err != nil {
-			t.Fatalf("failed to restore working directory: %v", err)
-		}
-	})
-}
-
-// writeSampleData creates sample_data/operations.json under a fresh temp
+// writeOperationsData creates sample_data/operations.json under a fresh temp
 // directory populated with raw and returns that directory's path.
-func writeSampleData(t *testing.T, raw string) string {
+func writeOperationsData(t *testing.T, raw string) string {
 	t.Helper()
+
 	dir := t.TempDir()
+
 	if err := os.Mkdir(filepath.Join(dir, "sample_data"), 0o755); err != nil {
 		t.Fatalf("failed to create sample_data dir: %v", err)
 	}
+
 	path := filepath.Join(dir, "sample_data", "operations.json")
+
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+
 		t.Fatalf("failed to write %s: %v", path, err)
 	}
 	return dir
@@ -49,11 +35,13 @@ func writeSampleData(t *testing.T, raw string) string {
 func TestLoadOperations(t *testing.T) {
 	// Exercises the real sample_data/operations.json shipped with the repo.
 	operations, err := loadOperations()
+
 	if err != nil {
 		t.Fatalf("loadOperations() returned error: %v", err)
 	}
 
 	op, found := operations["operation-alpha"]
+
 	if !found {
 		t.Fatalf("expected operation %q to be present, got keys %v", "operation-alpha", keys(operations))
 	}
@@ -61,11 +49,13 @@ func TestLoadOperations(t *testing.T) {
 	if op.Name != "Operation Alpha" {
 		t.Errorf("Name = %q, want %q", op.Name, "Operation Alpha")
 	}
+
 	if op.Status != "active" {
 		t.Errorf("Status = %q, want %q", op.Status, "active")
 	}
 
 	wantCreated := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
 	if !op.CreatedAt.Equal(wantCreated) {
 		t.Errorf("CreatedAt = %v, want %v", op.CreatedAt, wantCreated)
 	}
@@ -73,7 +63,9 @@ func TestLoadOperations(t *testing.T) {
 	if len(op.VehiclesAllocated) != 6 {
 		t.Fatalf("len(VehiclesAllocated) = %d, want 6", len(op.VehiclesAllocated))
 	}
+
 	wantFirstVehicle := VehicleAllocation{Vehicle: "V-01", Status: "active"}
+
 	if op.VehiclesAllocated[0] != wantFirstVehicle {
 		t.Errorf("VehiclesAllocated[0] = %+v, want %+v", op.VehiclesAllocated[0], wantFirstVehicle)
 	}
@@ -92,36 +84,41 @@ func TestLoadOperations_MissingFile(t *testing.T) {
 }
 
 func TestLoadOperations_MissingID(t *testing.T) {
-	dir := writeSampleData(t, `[{"name": "Nameless", "id": "", "status": "active"}]`)
+	dir := writeOperationsData(t, `[{"name": "Nameless", "id": "", "status": "active"}]`)
 	chdir(t, dir)
 
 	_, err := loadOperations()
+
 	if err == nil {
 		t.Fatal("loadOperations() error = nil, want error for operation with no id")
 	}
+
 	if !strings.Contains(err.Error(), "Nameless") {
 		t.Errorf("error = %q, want it to mention the offending operation name", err.Error())
 	}
 }
 
 func TestLoadOperations_DuplicateID(t *testing.T) {
-	dir := writeSampleData(t, `[
+	dir := writeOperationsData(t, `[
 		{"name": "First", "id": "dup", "status": "active"},
 		{"name": "Second", "id": "dup", "status": "active"}
 	]`)
+
 	chdir(t, dir)
 
 	_, err := loadOperations()
+
 	if err == nil {
 		t.Fatal("loadOperations() error = nil, want error for duplicate operation id")
 	}
+
 	if !strings.Contains(err.Error(), "dup") {
 		t.Errorf("error = %q, want it to mention the duplicate id", err.Error())
 	}
 }
 
 func TestLoadOperations_InvalidJSON(t *testing.T) {
-	dir := writeSampleData(t, `not valid json`)
+	dir := writeOperationsData(t, `not valid json`)
 	chdir(t, dir)
 
 	if _, err := loadOperations(); err == nil {
@@ -131,9 +128,11 @@ func TestLoadOperations_InvalidJSON(t *testing.T) {
 
 func keys(m map[string]Operation) []string {
 	ks := make([]string, 0, len(m))
+
 	for k := range m {
 		ks = append(ks, k)
 	}
+
 	return ks
 }
 
@@ -169,6 +168,7 @@ func TestHandleListOperations(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
+
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", ct, "application/json")
 	}
@@ -181,6 +181,7 @@ func TestHandleListOperations(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("len(got) = %d, want 2", len(got))
 	}
+
 	// Result must be sorted by ID regardless of map iteration order.
 	if got[0].ID != "operation-a" || got[1].ID != "operation-b" {
 		t.Errorf("got IDs [%q, %q], want [\"operation-a\", \"operation-b\"]", got[0].ID, got[1].ID)
@@ -199,9 +200,11 @@ func TestHandleListOperations_Empty(t *testing.T) {
 	}
 
 	var got []Operation
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if len(got) != 0 {
 		t.Errorf("len(got) = %d, want 0", len(got))
 	}
@@ -374,6 +377,7 @@ func TestHandleGetAvailableVehicles_Found(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
+
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", ct, "application/json")
 	}
@@ -388,6 +392,7 @@ func TestHandleGetAvailableVehicles_Found(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("len(got) = %d, want 1; got %+v", len(got), got)
 	}
+
 	if got[0].ID != "vehicle-full" {
 		t.Errorf("got ID %q, want %q", got[0].ID, "vehicle-full")
 	}
@@ -410,6 +415,7 @@ func TestHandleGetAvailableVehicles_NoTasks(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	// A workflow with no tasks has no capability requirements to fail, so
 	// every vehicle vacuously covers "all tasks".
 	if len(got) != len(testAvailableVehiclesVehicles()) {

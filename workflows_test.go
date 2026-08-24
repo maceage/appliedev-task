@@ -14,11 +14,15 @@ import (
 // directory populated with raw and returns that directory's path.
 func writeWorkflowsData(t *testing.T, raw string) string {
 	t.Helper()
+
 	dir := t.TempDir()
+
 	if err := os.Mkdir(filepath.Join(dir, "sample_data"), 0o755); err != nil {
 		t.Fatalf("failed to create sample_data dir: %v", err)
 	}
+
 	path := filepath.Join(dir, "sample_data", "workflows.json")
+
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatalf("failed to write %s: %v", path, err)
 	}
@@ -37,12 +41,15 @@ func TestLoadWorkflows(t *testing.T) {
 	}
 
 	wf, found := workflows["workflow-perimeter-patrol"]
+
 	if !found {
 		t.Fatalf("expected workflow %q to be present", "workflow-perimeter-patrol")
 	}
+
 	if wf.Name != "Autonomous Perimeter Security Patrol" {
 		t.Errorf("Name = %q, want %q", wf.Name, "Autonomous Perimeter Security Patrol")
 	}
+
 	if len(wf.Tasks) != 2 {
 		t.Errorf("len(Tasks) = %d, want 2", len(wf.Tasks))
 	}
@@ -58,9 +65,11 @@ func TestLoadWorkflows_MissingFile(t *testing.T) {
 
 func TestLoadWorkflows_MissingID(t *testing.T) {
 	dir := writeWorkflowsData(t, `[{"name": "Nameless", "id": "", "tasks": []}]`)
+
 	chdir(t, dir)
 
 	_, err := loadWorkflows()
+
 	if err == nil {
 		t.Fatal("loadWorkflows() error = nil, want error for workflow with no id")
 	}
@@ -74,6 +83,7 @@ func TestLoadWorkflows_DuplicateID(t *testing.T) {
 		{"name": "First", "id": "dup", "tasks": []},
 		{"name": "Second", "id": "dup", "tasks": []}
 	]`)
+
 	chdir(t, dir)
 
 	_, err := loadWorkflows()
@@ -87,6 +97,7 @@ func TestLoadWorkflows_DuplicateID(t *testing.T) {
 
 func TestLoadWorkflows_InvalidJSON(t *testing.T) {
 	dir := writeWorkflowsData(t, `not valid json`)
+
 	chdir(t, dir)
 
 	if _, err := loadWorkflows(); err == nil {
@@ -126,6 +137,7 @@ func TestHandleGetWorkflow_Found(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if got.ID != "workflow-a" || got.Name != "Workflow A" {
 		t.Errorf("got = %+v, want workflow-a / Workflow A", got)
 	}
@@ -154,6 +166,7 @@ func TestHandleListWorkflows(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
+
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", ct, "application/json")
 	}
@@ -166,6 +179,7 @@ func TestHandleListWorkflows(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("len(got) = %d, want 2", len(got))
 	}
+
 	// Result must be sorted by ID regardless of map iteration order.
 	if got[0].ID != "workflow-a" || got[1].ID != "workflow-b" {
 		t.Errorf("got IDs [%q, %q], want [\"workflow-a\", \"workflow-b\"]", got[0].ID, got[1].ID)
@@ -187,6 +201,7 @@ func TestHandleListWorkflows_Empty(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if len(got) != 0 {
 		t.Errorf("len(got) = %d, want 0", len(got))
 	}
