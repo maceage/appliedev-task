@@ -57,7 +57,22 @@ Have a look at the sample data, if you're not sure what you can do, here are a f
 
 ### Tasks
 
-... write the tasks you came up with here ...
+Backend: a Go HTTP API serving the sample data, covering operations, vehicles, workflows, and modules.
+
+#### API Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /operations` | List all operations. |
+| `GET /operations/{operationId}` | Get a single operation by ID. |
+| `GET /operations/{operationId}/vehicles` | Get the vehicle allocations (vehicle + status) for an operation. |
+| `GET /operations/{operationId}/workflows/{workflowId}/available-vehicles` | List vehicles capable of performing the given workflow, based on whether their installed modules' combined capabilities cover every task's required capabilities. Supports an optional `type` query parameter (e.g. `?type=blanc`) to restrict results to a specific vehicle type. |
+| `GET /vehicles` | List all vehicles. |
+| `GET /vehicles/{vehicleId}` | Get a single vehicle by ID, enriched with its latest telemetry update (if any). |
+| `GET /workflows` | List all workflows. |
+| `GET /workflows/{workflowId}` | Get a single workflow, including its tasks, by ID. |
+| `GET /modules` | List all module definitions. |
+| `GET /modules/{moduleType}` | Get a single module definition by type. |
 
 ---
 
