@@ -30,6 +30,12 @@ func main() {
 	}
 	log.Printf("Loaded %d workflows", len(workflows))
 
+	modules, err := loadModules()
+	if err != nil {
+		log.Fatalf("Failed to load modules: %v", err)
+	}
+	log.Printf("Loaded %d modules", len(modules))
+
 	listOperations := handleListOperations(operations)
 	getOperation := handleGetOperation(operations)
 	getOperationVehicles := handleGetOperationVehicles(operations)
@@ -37,6 +43,8 @@ func main() {
 	getVehicle := handleGetVehicle(vehicles)
 	listWorkflows := handleListWorkflows(workflows)
 	getWorkflow := handleGetWorkflow(workflows)
+	listModules := handleListModules(modules)
+	getModule := handleGetModule(modules)
 
 	mux := http.NewServeMux()
 
@@ -45,6 +53,8 @@ func main() {
 	mux.HandleFunc("GET /vehicles/{vehicleId}", getVehicle)
 	mux.HandleFunc("GET /workflows", listWorkflows)
 	mux.HandleFunc("GET /workflows/{workflowId}", getWorkflow)
+	mux.HandleFunc("GET /modules", listModules)
+	mux.HandleFunc("GET /modules/{moduleType}", getModule)
 
 	// Single-segment wildcard, so /operations/{operationId}/vehicles still falls
 	// through to the subtree handler below.
