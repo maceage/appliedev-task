@@ -39,6 +39,7 @@ func main() {
 	listOperations := handleListOperations(operations)
 	getOperation := handleGetOperation(operations)
 	getOperationVehicles := handleGetOperationVehicles(operations)
+	getAvailableVehicles := handleGetAvailableVehicles(operations, workflows, vehicles, modules)
 	listVehicles := handleListVehicles(vehicles)
 	getVehicle := handleGetVehicle(vehicles)
 	listWorkflows := handleListWorkflows(workflows)
@@ -59,6 +60,11 @@ func main() {
 	// Single-segment wildcard, so /operations/{operationId}/vehicles still falls
 	// through to the subtree handler below.
 	mux.HandleFunc("GET /operations/{operationId}", getOperation)
+
+	// A fully literal-and-wildcard pattern, so ServeMux routes it ahead of the
+	// single-segment {operationId} pattern above without needing the manual
+	// suffix matching used for the /vehicles subtree below.
+	mux.HandleFunc("GET /operations/{operationId}/workflows/{workflowId}/available-vehicles", getAvailableVehicles)
 
 	// Exact-match registration for /operations. Without it the mux's
 	// trailing-slash rule redirects non-GET requests to the /operations/

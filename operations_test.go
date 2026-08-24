@@ -274,6 +274,177 @@ func TestHandleGetOperationVehicles_NotFound(t *testing.T) {
 	}
 }
 
+func testAvailableVehiclesWorkflows() map[string]Workflow {
+	return map[string]Workflow{
+		"workflow-irrigate": {
+			ID:   "workflow-irrigate",
+			Name: "Irrigate",
+			Tasks: []Task{
+				{
+					Step:                 1,
+					Name:                 "Irrigate",
+					RequiredCapabilities: []string{"liquid-storage", "pump"},
+				},
+				{
+					Step:                 2,
+					Name:                 "Scan",
+					RequiredCapabilities: []string{"thermal-scan"},
+				},
+			},
+		},
+		"workflow-no-tasks": {
+			ID:   "workflow-no-tasks",
+			Name: "No Tasks",
+		},
+	}
+}
+
+func testAvailableVehiclesModules() map[string]ModuleDefinition {
+	return map[string]ModuleDefinition{
+		"tank":   {Type: "tank", Name: "Fluid Tank", Capabilities: []string{"liquid-storage"}},
+		"pump":   {Type: "pump", Name: "High-Pressure Pump", Capabilities: []string{"pump"}},
+		"camera": {Type: "camera", Name: "Thermo Camera", Capabilities: []string{"thermal-scan"}},
+		"light":  {Type: "light", Name: "LED Headlight Pack", Capabilities: []string{"illumination"}},
+	}
+}
+
+func testAvailableVehiclesVehicles() map[string]Vehicle {
+	return map[string]Vehicle{
+		// Covers both tasks by combining three separate modules.
+		"vehicle-full": {
+			ID:   "vehicle-full",
+			Name: "Full",
+			Modules: []VehicleModule{
+				{Name: "Tank", Type: "tank"},
+				{Name: "Pump", Type: "pump"},
+				{Name: "Camera", Type: "camera"},
+			},
+		},
+		// Covers task 1 (liquid-storage + pump) but not task 2: no match.
+		"vehicle-combo": {
+			ID:   "vehicle-combo",
+			Name: "Combo",
+			Modules: []VehicleModule{
+				{Name: "Tank", Type: "tank"},
+				{Name: "Pump", Type: "pump"},
+			},
+		},
+		// Covers task 2 (thermal-scan) but not task 1: no match.
+		"vehicle-scanner": {
+			ID:   "vehicle-scanner",
+			Name: "Scanner",
+			Modules: []VehicleModule{
+				{Name: "Camera", Type: "camera"},
+			},
+		},
+		// Has a module, but its capability isn't required by any task.
+		"vehicle-unrelated": {
+			ID:   "vehicle-unrelated",
+			Name: "Unrelated",
+			Modules: []VehicleModule{
+				{Name: "Light", Type: "light"},
+			},
+		},
+		// Only half of task 1's required capabilities: no match.
+		"vehicle-partial": {
+			ID:   "vehicle-partial",
+			Name: "Partial",
+			Modules: []VehicleModule{
+				{Name: "Tank", Type: "tank"},
+			},
+		},
+		// No modules at all.
+		"vehicle-empty": {
+			ID:      "vehicle-empty",
+			Name:    "Empty",
+			Modules: []VehicleModule{},
+		},
+	}
+}
+
+func TestHandleGetAvailableVehicles_Found(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-irrigate/available-vehicles", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-irrigate")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", ct, "application/json")
+	}
+
+	var got []Vehicle
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	// Only the vehicle covering every task's required capabilities qualifies;
+	// vehicle-combo and vehicle-scanner each cover just one of the two tasks.
+	if len(got) != 1 {
+		t.Fatalf("len(got) = %d, want 1; got %+v", len(got), got)
+	}
+	if got[0].ID != "vehicle-full" {
+		t.Errorf("got ID %q, want %q", got[0].ID, "vehicle-full")
+	}
+}
+
+func TestHandleGetAvailableVehicles_NoTasks(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-no-tasks/available-vehicles", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-no-tasks")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+	// A workflow with no tasks has no capability requirements to fail, so
+	// every vehicle vacuously covers "all tasks".
+	if len(got) != len(testAvailableVehiclesVehicles()) {
+		t.Errorf("len(got) = %d, want %d", len(got), len(testAvailableVehiclesVehicles()))
+	}
+}
+
+func TestHandleGetAvailableVehicles_OperationNotFound(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	req := httptest.NewRequest(http.MethodGet, "/operations/does-not-exist/workflows/workflow-irrigate/available-vehicles", nil)
+	req.SetPathValue("operationId", "does-not-exist")
+	req.SetPathValue("workflowId", "workflow-irrigate")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandleGetAvailableVehicles_WorkflowNotFound(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/does-not-exist/available-vehicles", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "does-not-exist")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
 func TestHandleGetOperationVehicles_EmptyID(t *testing.T) {
 	handler := handleGetOperationVehicles(testOperations())
 
