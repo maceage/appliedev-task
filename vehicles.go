@@ -57,9 +57,27 @@ func loadVehicles() (map[string]Vehicle, error) {
 	return vehiclesByID, nil
 }
 
+// VehicleDetail is the response shape for GET /vehicles/{vehicleId}: the
+// vehicle plus its most recent telemetry update, if one exists.
+type VehicleDetail struct {
+	Vehicle
+	LatestTelemetry *TelemetryUpdate `json:"latest_telemetry,omitempty"`
+}
+
 // handleGetVehicle returns a handler for GET /vehicles/{vehicleId} over the
-// vehicles loaded at startup.
-func handleGetVehicle(vehicles map[string]Vehicle) http.HandlerFunc {
+// vehicles loaded at startup, enriching the response with each vehicle's
+// latest telemetry update (by timestamp), if any were recorded.
+func handleGetVehicle(vehicles map[string]Vehicle, telemetryUpdates []TelemetryUpdate) http.HandlerFunc {
+	// Reduced to one latest update per vehicle ID once here rather than per
+	// request, since the telemetry snapshot doesn't change after startup.
+	latestByVehicleID := make(map[string]TelemetryUpdate, len(vehicles))
+	for _, update := range telemetryUpdates {
+		current, found := latestByVehicleID[update.VehicleID]
+		if !found || update.Timestamp.After(current.Timestamp) {
+			latestByVehicleID[update.VehicleID] = update
+		}
+	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		vehicle, found := vehicles[r.PathValue("vehicleId")]
 		if !found {
@@ -67,8 +85,13 @@ func handleGetVehicle(vehicles map[string]Vehicle) http.HandlerFunc {
 			return
 		}
 
+		detail := VehicleDetail{Vehicle: vehicle}
+		if update, found := latestByVehicleID[vehicle.ID]; found {
+			detail.LatestTelemetry = &update
+		}
+
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(vehicle); err != nil {
+		if err := json.NewEncoder(w).Encode(detail); err != nil {
 			log.Printf("failed to encode vehicle: %v", err)
 		}
 	}

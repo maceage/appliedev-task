@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // writeVehiclesData creates sample_data/vehicles.json under a fresh temp
@@ -129,7 +130,7 @@ func testVehicles() map[string]Vehicle {
 }
 
 func TestHandleGetVehicle_Found(t *testing.T) {
-	handler := handleGetVehicle(testVehicles())
+	handler := handleGetVehicle(testVehicles(), nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/vehicles/vehicle-a", nil)
 	req.SetPathValue("vehicleId", "vehicle-a")
@@ -140,7 +141,7 @@ func TestHandleGetVehicle_Found(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	var got Vehicle
+	var got VehicleDetail
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -151,7 +152,7 @@ func TestHandleGetVehicle_Found(t *testing.T) {
 }
 
 func TestHandleGetVehicle_NotFound(t *testing.T) {
-	handler := handleGetVehicle(testVehicles())
+	handler := handleGetVehicle(testVehicles(), nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/vehicles/does-not-exist", nil)
 	req.SetPathValue("vehicleId", "does-not-exist")
@@ -160,6 +161,59 @@ func TestHandleGetVehicle_NotFound(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandleGetVehicle_LatestTelemetry(t *testing.T) {
+	updates := []TelemetryUpdate{
+		{VehicleID: "vehicle-a", Timestamp: time.Date(2026, 8, 5, 10, 0, 0, 0, time.UTC), BatteryPercent: 50},
+		{VehicleID: "vehicle-a", Timestamp: time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC), BatteryPercent: 40},
+		{VehicleID: "vehicle-a", Timestamp: time.Date(2026, 8, 5, 11, 0, 0, 0, time.UTC), BatteryPercent: 45},
+		{VehicleID: "vehicle-b", Timestamp: time.Date(2026, 8, 5, 9, 0, 0, 0, time.UTC), BatteryPercent: 90},
+	}
+	handler := handleGetVehicle(testVehicles(), updates)
+
+	req := httptest.NewRequest(http.MethodGet, "/vehicles/vehicle-a", nil)
+	req.SetPathValue("vehicleId", "vehicle-a")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got VehicleDetail
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if got.LatestTelemetry == nil {
+		t.Fatalf("LatestTelemetry = nil, want the 12:00 update")
+	}
+
+	if got.LatestTelemetry.BatteryPercent != 40 {
+		t.Errorf("LatestTelemetry.BatteryPercent = %d, want 40 (the most recent update)", got.LatestTelemetry.BatteryPercent)
+	}
+}
+
+func TestHandleGetVehicle_NoTelemetry(t *testing.T) {
+	updates := []TelemetryUpdate{
+		{VehicleID: "vehicle-b", Timestamp: time.Date(2026, 8, 5, 9, 0, 0, 0, time.UTC), BatteryPercent: 90},
+	}
+	handler := handleGetVehicle(testVehicles(), updates)
+
+	req := httptest.NewRequest(http.MethodGet, "/vehicles/vehicle-a", nil)
+	req.SetPathValue("vehicleId", "vehicle-a")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	var got VehicleDetail
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if got.LatestTelemetry != nil {
+		t.Errorf("LatestTelemetry = %+v, want nil for a vehicle with no telemetry updates", got.LatestTelemetry)
 	}
 }
 

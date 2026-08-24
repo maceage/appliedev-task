@@ -36,12 +36,18 @@ func main() {
 	}
 	log.Printf("Loaded %d modules", len(modules))
 
+	telemetryUpdates, err := loadTelemetryUpdates()
+	if err != nil {
+		log.Fatalf("Failed to load telemetry updates: %v", err)
+	}
+	log.Printf("Loaded %d telemetry updates", len(telemetryUpdates))
+
 	listOperations := handleListOperations(operations)
 	getOperation := handleGetOperation(operations)
 	getOperationVehicles := handleGetOperationVehicles(operations)
 	getAvailableVehicles := handleGetAvailableVehicles(operations, workflows, vehicles, modules)
 	listVehicles := handleListVehicles(vehicles)
-	getVehicle := handleGetVehicle(vehicles)
+	getVehicle := handleGetVehicle(vehicles, telemetryUpdates)
 	listWorkflows := handleListWorkflows(workflows)
 	getWorkflow := handleGetWorkflow(workflows)
 	listModules := handleListModules(modules)
