@@ -28,47 +28,6 @@ type VehicleAllocation struct {
 	Status  string `json:"status"`
 }
 
-func main() {
-	// Sample data is read once at startup; the handlers serve this snapshot.
-	operations, err := loadOperations()
-	if err != nil {
-		log.Fatalf("Failed to load operations: %v", err)
-	}
-	log.Printf("Loaded %d operations", len(operations))
-
-	listOperations := handleListOperations(operations)
-	getOperation := handleGetOperation(operations)
-	getOperationVehicles := handleGetOperationVehicles(operations)
-
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("GET /operations", listOperations)
-
-	// Single-segment wildcard, so /operations/{operationId}/vehicles still falls
-	// through to the subtree handler below.
-	mux.HandleFunc("GET /operations/{operationId}", getOperation)
-
-	// Exact-match registration for /operations. Without it the mux's
-	// trailing-slash rule redirects non-GET requests to the /operations/
-	// subtree below, so they never reach a method check.
-	mux.HandleFunc("/operations", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-	})
-
-	mux.HandleFunc("/operations/", func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/vehicles") {
-			getOperationVehicles(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	})
-
-	port := ":8080"
-	log.Printf("Server starting on %s", port)
-	log.Fatal(http.ListenAndServe(port, redirectTrailingSlash(mux)))
-}
-
 // loadOperations loads operations from the sample data file, keyed by operation
 // ID for direct lookup. IDs are unique, so a duplicate in the data is reported
 // rather than silently overwriting an earlier entry.

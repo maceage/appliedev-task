@@ -1,5 +1,62 @@
 package main
 
+import (
+	"log"
+	"net/http"
+	"strings"
+)
+
 // Domain types now live alongside the sample data files they model:
 // vehicles.go, modules.go, operations.go, workflows.go, telemetry_updates.go,
 // and position.go (shared by operations and telemetry).
+
+func main() {
+	// Sample data is read once at startup; the handlers serve this snapshot.
+	operations, err := loadOperations()
+	if err != nil {
+		log.Fatalf("Failed to load operations: %v", err)
+	}
+	log.Printf("Loaded %d operations", len(operations))
+
+	vehicles, err := loadVehicles()
+	if err != nil {
+		log.Fatalf("Failed to load vehicles: %v", err)
+	}
+	log.Printf("Loaded %d vehicles", len(vehicles))
+
+	listOperations := handleListOperations(operations)
+	getOperation := handleGetOperation(operations)
+	getOperationVehicles := handleGetOperationVehicles(operations)
+	listVehicles := handleListVehicles(vehicles)
+	getVehicle := handleGetVehicle(vehicles)
+
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /operations", listOperations)
+	mux.HandleFunc("GET /vehicles", listVehicles)
+	mux.HandleFunc("GET /vehicles/{vehicleId}", getVehicle)
+
+	// Single-segment wildcard, so /operations/{operationId}/vehicles still falls
+	// through to the subtree handler below.
+	mux.HandleFunc("GET /operations/{operationId}", getOperation)
+
+	// Exact-match registration for /operations. Without it the mux's
+	// trailing-slash rule redirects non-GET requests to the /operations/
+	// subtree below, so they never reach a method check.
+	mux.HandleFunc("/operations", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	})
+
+	mux.HandleFunc("/operations/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/vehicles") {
+			getOperationVehicles(w, r)
+		} else {
+			http.NotFound(w, r)
+		}
+	})
+
+	port := ":8080"
+	log.Printf("Server starting on %s", port)
+	log.Fatal(http.ListenAndServe(port, redirectTrailingSlash(mux)))
+}
