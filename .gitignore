@@ -24,3 +24,6 @@ cmake-build-*/
 
 # IntelliJ build output
 out/
+
+# Output binary
+/appliedev-task.exe
