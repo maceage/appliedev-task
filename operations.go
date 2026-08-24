@@ -106,7 +106,8 @@ func handleGetOperation(operations map[string]Operation) http.HandlerFunc {
 // GET /operations/{operationId}/workflows/{workflowId}/available-vehicles. A
 // vehicle is available for the workflow if the combined capabilities of its
 // installed modules (looked up by module type in modules.json) cover the
-// required_capabilities of every one of the workflow's tasks.
+// required_capabilities of every one of the workflow's tasks. The optional
+// "type" query parameter restricts results to vehicles of that type.
 func handleGetAvailableVehicles(operations map[string]Operation, workflows map[string]Workflow, vehicles map[string]Vehicle, modules map[string]ModuleDefinition) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if _, found := operations[r.PathValue("operationId")]; !found {
@@ -121,9 +122,14 @@ func handleGetAvailableVehicles(operations map[string]Operation, workflows map[s
 			return
 		}
 
+		vehicleType := r.URL.Query().Get("type")
 		available := make([]Vehicle, 0, len(vehicles))
 
 		for _, vehicle := range vehicles {
+			if vehicleType != "" && vehicle.Type != vehicleType {
+				continue
+			}
+
 			if vehicleCoversAllTasks(vehicle, workflow.Tasks, modules) {
 				available = append(available, vehicle)
 			}

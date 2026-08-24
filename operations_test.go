@@ -322,6 +322,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-full": {
 			ID:   "vehicle-full",
 			Name: "Full",
+			Type: "truck",
 			Modules: []VehicleModule{
 				{Name: "Tank", Type: "tank"},
 				{Name: "Pump", Type: "pump"},
@@ -332,6 +333,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-combo": {
 			ID:   "vehicle-combo",
 			Name: "Combo",
+			Type: "truck",
 			Modules: []VehicleModule{
 				{Name: "Tank", Type: "tank"},
 				{Name: "Pump", Type: "pump"},
@@ -341,6 +343,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-scanner": {
 			ID:   "vehicle-scanner",
 			Name: "Scanner",
+			Type: "drone",
 			Modules: []VehicleModule{
 				{Name: "Camera", Type: "camera"},
 			},
@@ -349,6 +352,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-unrelated": {
 			ID:   "vehicle-unrelated",
 			Name: "Unrelated",
+			Type: "drone",
 			Modules: []VehicleModule{
 				{Name: "Light", Type: "light"},
 			},
@@ -357,6 +361,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-partial": {
 			ID:   "vehicle-partial",
 			Name: "Partial",
+			Type: "truck",
 			Modules: []VehicleModule{
 				{Name: "Tank", Type: "tank"},
 			},
@@ -365,6 +370,7 @@ func testAvailableVehiclesVehicles() map[string]Vehicle {
 		"vehicle-empty": {
 			ID:      "vehicle-empty",
 			Name:    "Empty",
+			Type:    "drone",
 			Modules: []VehicleModule{},
 		},
 	}
@@ -455,6 +461,148 @@ func TestHandleGetAvailableVehicles_WorkflowNotFound(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandleGetAvailableVehicles_FilterByType_Matches(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	// vehicle-full is the only vehicle that both covers every task and is a
+	// "truck", so it should still be the sole result with the filter applied.
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-irrigate/available-vehicles?type=truck", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-irrigate")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if len(got) != 1 {
+		t.Fatalf("len(got) = %d, want 1; got %+v", len(got), got)
+	}
+
+	if got[0].ID != "vehicle-full" {
+		t.Errorf("got ID %q, want %q", got[0].ID, "vehicle-full")
+	}
+}
+
+func TestHandleGetAvailableVehicles_FilterByType_ExcludesNonMatchingType(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	// vehicle-full is the only vehicle covering every task, but it's a
+	// "truck", not a "drone", so no vehicle should match the filter.
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-irrigate/available-vehicles?type=drone", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-irrigate")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if len(got) != 0 {
+		t.Errorf("len(got) = %d, want 0; got %+v", len(got), got)
+	}
+}
+
+func TestHandleGetAvailableVehicles_FilterByType_UnknownType(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	// No vehicle in the fixture has type "submarine", regardless of task
+	// coverage, so the filter alone should produce an empty result.
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-no-tasks/available-vehicles?type=submarine", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-no-tasks")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if len(got) != 0 {
+		t.Errorf("len(got) = %d, want 0; got %+v", len(got), got)
+	}
+}
+
+func TestHandleGetAvailableVehicles_FilterByType_NoTasksWorkflow(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	// With no tasks to fail capability coverage, the type filter alone
+	// determines the result: every "truck" in the fixture qualifies.
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-no-tasks/available-vehicles?type=truck", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-no-tasks")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	wantIDs := []string{"vehicle-combo", "vehicle-full", "vehicle-partial"}
+
+	if len(got) != len(wantIDs) {
+		t.Fatalf("len(got) = %d, want %d; got %+v", len(got), len(wantIDs), got)
+	}
+
+	for i, want := range wantIDs {
+		if got[i].ID != want {
+			t.Errorf("got[%d].ID = %q, want %q", i, got[i].ID, want)
+		}
+	}
+}
+
+func TestHandleGetAvailableVehicles_NoTypeFilterReturnsAllTypes(t *testing.T) {
+	handler := handleGetAvailableVehicles(testOperations(), testAvailableVehiclesWorkflows(), testAvailableVehiclesVehicles(), testAvailableVehiclesModules())
+
+	// Omitting the "type" query parameter entirely should apply no type
+	// filtering, matching the pre-existing behaviour.
+	req := httptest.NewRequest(http.MethodGet, "/operations/operation-a/workflows/workflow-no-tasks/available-vehicles", nil)
+	req.SetPathValue("operationId", "operation-a")
+	req.SetPathValue("workflowId", "workflow-no-tasks")
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var got []Vehicle
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if len(got) != len(testAvailableVehiclesVehicles()) {
+		t.Errorf("len(got) = %d, want %d", len(got), len(testAvailableVehiclesVehicles()))
 	}
 }
 
