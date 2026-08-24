@@ -16,6 +16,7 @@ func redirectTrailingSlash(next http.Handler) http.Handler {
 		if len(r.URL.Path) > 1 && strings.HasSuffix(r.URL.Path, "/") {
 			target := *r.URL
 			target.Path = strings.TrimRight(target.Path, "/")
+
 			// RawPath is only set when it differs from the decoded path, and the
 			// redirect is written from the escaped form, so it needs trimming too.
 			if target.RawPath != "" {

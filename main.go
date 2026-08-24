@@ -13,33 +13,43 @@ import (
 func main() {
 	// Sample data is read once at startup; the handlers serve this snapshot.
 	operations, err := loadOperations()
+
 	if err != nil {
 		log.Fatalf("Failed to load operations: %v", err)
 	}
+
 	log.Printf("Loaded %d operations", len(operations))
 
 	vehicles, err := loadVehicles()
+
 	if err != nil {
 		log.Fatalf("Failed to load vehicles: %v", err)
 	}
+
 	log.Printf("Loaded %d vehicles", len(vehicles))
 
 	workflows, err := loadWorkflows()
+
 	if err != nil {
 		log.Fatalf("Failed to load workflows: %v", err)
 	}
+
 	log.Printf("Loaded %d workflows", len(workflows))
 
 	modules, err := loadModules()
+
 	if err != nil {
 		log.Fatalf("Failed to load modules: %v", err)
 	}
+
 	log.Printf("Loaded %d modules", len(modules))
 
 	telemetryUpdates, err := loadTelemetryUpdates()
+
 	if err != nil {
 		log.Fatalf("Failed to load telemetry updates: %v", err)
 	}
+	
 	log.Printf("Loaded %d telemetry updates", len(telemetryUpdates))
 
 	listOperations := handleListOperations(operations)

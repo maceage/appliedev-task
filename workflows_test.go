@@ -32,6 +32,7 @@ func writeWorkflowsData(t *testing.T, raw string) string {
 func TestLoadWorkflows(t *testing.T) {
 	// Exercises the real sample_data/workflows.json shipped with the repo.
 	workflows, err := loadWorkflows()
+
 	if err != nil {
 		t.Fatalf("loadWorkflows() returned error: %v", err)
 	}
@@ -73,6 +74,7 @@ func TestLoadWorkflows_MissingID(t *testing.T) {
 	if err == nil {
 		t.Fatal("loadWorkflows() error = nil, want error for workflow with no id")
 	}
+
 	if !strings.Contains(err.Error(), "Nameless") {
 		t.Errorf("error = %q, want it to mention the offending workflow name", err.Error())
 	}
@@ -87,9 +89,11 @@ func TestLoadWorkflows_DuplicateID(t *testing.T) {
 	chdir(t, dir)
 
 	_, err := loadWorkflows()
+
 	if err == nil {
 		t.Fatal("loadWorkflows() error = nil, want error for duplicate workflow id")
 	}
+
 	if !strings.Contains(err.Error(), "dup") {
 		t.Errorf("error = %q, want it to mention the duplicate id", err.Error())
 	}
@@ -134,6 +138,7 @@ func TestHandleGetWorkflow_Found(t *testing.T) {
 	}
 
 	var got Workflow
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -172,6 +177,7 @@ func TestHandleListWorkflows(t *testing.T) {
 	}
 
 	var got []Workflow
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -198,6 +204,7 @@ func TestHandleListWorkflows_Empty(t *testing.T) {
 	}
 
 	var got []Workflow
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}

@@ -24,11 +24,13 @@ type TelemetryUpdate struct {
 // consumers can find a vehicle's latest update without re-sorting.
 func loadTelemetryUpdates() ([]TelemetryUpdate, error) {
 	data, err := os.ReadFile("sample_data/telemetry_updates.json")
+
 	if err != nil {
 		return nil, err
 	}
 
 	var updates []TelemetryUpdate
+
 	if err := json.Unmarshal(data, &updates); err != nil {
 		return nil, err
 	}

@@ -174,6 +174,7 @@ func TestHandleListOperations(t *testing.T) {
 	}
 
 	var got []Operation
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -223,9 +224,11 @@ func TestHandleGetOperation_Found(t *testing.T) {
 	}
 
 	var got Operation
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
+
 	if got.ID != "operation-a" || got.Name != "Operation A" {
 		t.Errorf("got = %+v, want operation-a / Operation A", got)
 	}
@@ -256,10 +259,12 @@ func TestHandleGetOperationVehicles_Found(t *testing.T) {
 	}
 
 	var got []VehicleAllocation
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
 	want := testOperations()["operation-a"].VehiclesAllocated
+
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got = %+v, want %+v", got, want)
 	}
@@ -383,6 +388,7 @@ func TestHandleGetAvailableVehicles_Found(t *testing.T) {
 	}
 
 	var got []Vehicle
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -412,6 +418,7 @@ func TestHandleGetAvailableVehicles_NoTasks(t *testing.T) {
 	}
 
 	var got []Vehicle
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}

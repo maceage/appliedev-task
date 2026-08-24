@@ -33,6 +33,7 @@ func writeVehiclesData(t *testing.T, raw string) string {
 func TestLoadVehicles(t *testing.T) {
 	// Exercises the real sample_data/vehicles.json shipped with the repo.
 	vehicles, err := loadVehicles()
+
 	if err != nil {
 		t.Fatalf("loadVehicles() returned error: %v", err)
 	}
@@ -73,6 +74,7 @@ func TestLoadVehicles_MissingID(t *testing.T) {
 	chdir(t, dir)
 
 	_, err := loadVehicles()
+
 	if err == nil {
 		t.Fatal("loadVehicles() error = nil, want error for vehicle with no id")
 	}
@@ -142,6 +144,7 @@ func TestHandleGetVehicle_Found(t *testing.T) {
 	}
 
 	var got VehicleDetail
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -183,6 +186,7 @@ func TestHandleGetVehicle_LatestTelemetry(t *testing.T) {
 	}
 
 	var got VehicleDetail
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -208,6 +212,7 @@ func TestHandleGetVehicle_NoTelemetry(t *testing.T) {
 	handler(rec, req)
 
 	var got VehicleDetail
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -233,6 +238,7 @@ func TestHandleListVehicles(t *testing.T) {
 	}
 
 	var got []Vehicle
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -259,6 +265,7 @@ func TestHandleListVehicles_Empty(t *testing.T) {
 	}
 
 	var got []Vehicle
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}

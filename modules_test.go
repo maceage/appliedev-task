@@ -32,6 +32,7 @@ func writeModulesData(t *testing.T, raw string) string {
 func TestLoadModules(t *testing.T) {
 	// Exercises the real sample_data/modules.json shipped with the repo.
 	modules, err := loadModules()
+
 	if err != nil {
 		t.Fatalf("loadModules() returned error: %v", err)
 	}
@@ -68,6 +69,7 @@ func TestLoadModules_MissingType(t *testing.T) {
 	chdir(t, dir)
 
 	_, err := loadModules()
+
 	if err == nil {
 		t.Fatal("loadModules() error = nil, want error for module with no type")
 	}
@@ -85,6 +87,7 @@ func TestLoadModules_DuplicateType(t *testing.T) {
 	chdir(t, dir)
 
 	_, err := loadModules()
+
 	if err == nil {
 		t.Fatal("loadModules() error = nil, want error for duplicate module type")
 	}
@@ -131,6 +134,7 @@ func TestHandleGetModule_Found(t *testing.T) {
 	}
 
 	var got ModuleDefinition
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -169,6 +173,7 @@ func TestHandleListModules(t *testing.T) {
 	}
 
 	var got []ModuleDefinition
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
@@ -195,6 +200,7 @@ func TestHandleListModules_Empty(t *testing.T) {
 	}
 
 	var got []ModuleDefinition
+
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}

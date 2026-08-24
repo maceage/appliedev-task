@@ -28,6 +28,7 @@ func writeTelemetryData(t *testing.T, raw string) string {
 func TestLoadTelemetryUpdates(t *testing.T) {
 	// Exercises the real sample_data/telemetry_updates.json shipped with the repo.
 	updates, err := loadTelemetryUpdates()
+
 	if err != nil {
 		t.Fatalf("loadTelemetryUpdates() returned error: %v", err)
 	}
@@ -53,6 +54,7 @@ func TestLoadTelemetryUpdates_SortedDescending(t *testing.T) {
 	chdir(t, dir)
 
 	updates, err := loadTelemetryUpdates()
+
 	if err != nil {
 		t.Fatalf("loadTelemetryUpdates() returned error: %v", err)
 	}

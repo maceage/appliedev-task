@@ -34,20 +34,24 @@ type VehicleModule struct {
 // rather than silently overwriting an earlier entry.
 func loadVehicles() (map[string]Vehicle, error) {
 	data, err := os.ReadFile("sample_data/vehicles.json")
+
 	if err != nil {
 		return nil, err
 	}
 
 	var vehicles []Vehicle
+
 	if err := json.Unmarshal(data, &vehicles); err != nil {
 		return nil, err
 	}
 
 	vehiclesByID := make(map[string]Vehicle, len(vehicles))
+
 	for _, vehicle := range vehicles {
 		if vehicle.ID == "" {
 			return nil, fmt.Errorf("vehicle %q has no id", vehicle.Name)
 		}
+
 		if _, duplicate := vehiclesByID[vehicle.ID]; duplicate {
 			return nil, fmt.Errorf("duplicate vehicle id %q", vehicle.ID)
 		}
@@ -71,8 +75,10 @@ func handleGetVehicle(vehicles map[string]Vehicle, telemetryUpdates []TelemetryU
 	// Reduced to one latest update per vehicle ID once here rather than per
 	// request, since the telemetry snapshot doesn't change after startup.
 	latestByVehicleID := make(map[string]TelemetryUpdate, len(vehicles))
+
 	for _, update := range telemetryUpdates {
 		current, found := latestByVehicleID[update.VehicleID]
+
 		if !found || update.Timestamp.After(current.Timestamp) {
 			latestByVehicleID[update.VehicleID] = update
 		}
@@ -80,17 +86,20 @@ func handleGetVehicle(vehicles map[string]Vehicle, telemetryUpdates []TelemetryU
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		vehicle, found := vehicles[r.PathValue("vehicleId")]
+
 		if !found {
 			http.Error(w, "Vehicle not found", http.StatusNotFound)
 			return
 		}
 
 		detail := VehicleDetail{Vehicle: vehicle}
+
 		if update, found := latestByVehicleID[vehicle.ID]; found {
 			detail.LatestTelemetry = &update
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(detail); err != nil {
 			log.Printf("failed to encode vehicle: %v", err)
 		}
@@ -103,15 +112,18 @@ func handleListVehicles(vehicles map[string]Vehicle) http.HandlerFunc {
 	// Flattened and sorted once here rather than per request: map iteration order
 	// is randomised, and the endpoint stays a JSON array in a stable order.
 	list := make([]Vehicle, 0, len(vehicles))
+
 	for _, vehicle := range vehicles {
 		list = append(list, vehicle)
 	}
+
 	slices.SortFunc(list, func(a, b Vehicle) int {
 		return strings.Compare(a.ID, b.ID)
 	})
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(list); err != nil {
 			log.Printf("failed to encode vehicles: %v", err)
 		}

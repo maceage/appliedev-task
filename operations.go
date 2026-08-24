@@ -33,20 +33,24 @@ type VehicleAllocation struct {
 // rather than silently overwriting an earlier entry.
 func loadOperations() (map[string]Operation, error) {
 	data, err := os.ReadFile("sample_data/operations.json")
+
 	if err != nil {
 		return nil, err
 	}
 
 	var operations []Operation
+
 	if err := json.Unmarshal(data, &operations); err != nil {
 		return nil, err
 	}
 
 	operationsByID := make(map[string]Operation, len(operations))
+
 	for _, operation := range operations {
 		if operation.ID == "" {
 			return nil, fmt.Errorf("operation %q has no id", operation.Name)
 		}
+
 		if _, duplicate := operationsByID[operation.ID]; duplicate {
 			return nil, fmt.Errorf("duplicate operation id %q", operation.ID)
 		}
@@ -62,6 +66,7 @@ func handleListOperations(operations map[string]Operation) http.HandlerFunc {
 	// Flattened and sorted once here rather than per request: map iteration order
 	// is randomised, and the endpoint stays a JSON array in a stable order.
 	list := make([]Operation, 0, len(operations))
+
 	for _, operation := range operations {
 		list = append(list, operation)
 	}
@@ -71,6 +76,7 @@ func handleListOperations(operations map[string]Operation) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(list); err != nil {
 			log.Printf("failed to encode operations: %v", err)
 		}
@@ -82,12 +88,14 @@ func handleListOperations(operations map[string]Operation) http.HandlerFunc {
 func handleGetOperation(operations map[string]Operation) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		operation, found := operations[r.PathValue("operationId")]
+
 		if !found {
 			http.Error(w, "Operation not found", http.StatusNotFound)
 			return
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(operation); err != nil {
 			log.Printf("failed to encode operation: %v", err)
 		}
@@ -107,12 +115,14 @@ func handleGetAvailableVehicles(operations map[string]Operation, workflows map[s
 		}
 
 		workflow, found := workflows[r.PathValue("workflowId")]
+
 		if !found {
 			http.Error(w, "Workflow not found", http.StatusNotFound)
 			return
 		}
 
 		available := make([]Vehicle, 0, len(vehicles))
+
 		for _, vehicle := range vehicles {
 			if vehicleCoversAllTasks(vehicle, workflow.Tasks, modules) {
 				available = append(available, vehicle)
@@ -123,6 +133,7 @@ func handleGetAvailableVehicles(operations map[string]Operation, workflows map[s
 		})
 
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(available); err != nil {
 			log.Printf("failed to encode available vehicles: %v", err)
 		}
@@ -170,6 +181,7 @@ func handleGetOperationVehicles(operations map[string]Operation) http.HandlerFun
 		}
 
 		operation, found := operations[operationID]
+
 		if !found {
 			http.Error(w, "Operation not found", http.StatusNotFound)
 			return
@@ -177,6 +189,7 @@ func handleGetOperationVehicles(operations map[string]Operation) http.HandlerFun
 
 		// Return the vehicles allocated
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(operation.VehiclesAllocated); err != nil {
 			log.Printf("failed to encode vehicle allocations: %v", err)
 		}
